@@ -164,8 +164,9 @@ function Index() {
         {view === "responder" && (
           <ResponderView
             sos={sos}
-            accepted={responderAccepted}
-            onAccept={() => setResponderAccepted(true)}
+            reached={responderAccepted}
+            onReached={() => setResponderAccepted(true)}
+            onLoadSample={() => dispatch("timer")}
           />
         )}
         {view === "dispatch" && <DispatchView sos={sos} responderAccepted={responderAccepted} />}

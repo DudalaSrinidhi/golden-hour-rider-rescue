@@ -38,7 +38,7 @@ export function DispatchView({ sos, responderAccepted }: Props) {
   const timeline = [
     "SOS packet received and decoded",
     "Crash location locked",
-    responderAccepted ? "Local first responder on the way" : "Local first responders alerted",
+    responderAccepted ? "First aid on-scene · local responder with the victim" : "Local first responders alerted",
     "Nearest 108 ambulance dispatched",
     `Trauma centre pre-alerted · ${inputs.bloodGroup} blood requested`,
   ];
