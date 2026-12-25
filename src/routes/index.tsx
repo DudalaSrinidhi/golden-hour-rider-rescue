@@ -7,8 +7,18 @@ import { PhoneFrame } from "@/components/rakshak/PhoneFrame";
 import { QuickDemoBar, type DemoNote } from "@/components/rakshak/QuickDemoBar";
 import { ResponderView } from "@/components/rakshak/ResponderView";
 import { TestLogs } from "@/components/rakshak/TestLogs";
+import { useVoiceListener } from "@/hooks/use-voice-listener";
+import {
+  languageById,
+  listenLanguage,
+  regionById,
+  regionForCoords,
+  type LangId,
+} from "@/lib/languages";
+import { classifySpeech, type CueId } from "@/lib/voice";
 import {
   COUNTDOWN_SECONDS,
+  LOCATION,
   buildSosPacket,
   shouldTriggerCrash,
   type CrashInputs,
@@ -21,6 +31,9 @@ const DESCRIPTION =
   "Simulate a highway crash and watch Rakshak-Net alert local first responders and 108 trauma dispatch, even with no signal.";
 
 const DEFAULT_INPUTS: CrashInputs = { speed: 75, gForce: 6.5, online: false, bloodGroup: "O+" };
+
+// The region is identified from the crash GPS; its main language is the default for alerts.
+const DETECTED_REGION = regionForCoords(LOCATION.latDeg, LOCATION.lngDeg);
 
 const VIEWS = [
   { id: "rider", label: "1. Rider Mobile App" },
@@ -61,11 +74,38 @@ function Index() {
 
   const [demoNote, setDemoNote] = useState<DemoNote | null>(null);
 
+  const [regionId, setRegionId] = useState(DETECTED_REGION.id);
+  const [langId, setLangId] = useState<LangId>(DETECTED_REGION.lang);
+  const [micOn, setMicOn] = useState(false);
+  const [riderCues, setRiderCues] = useState<CueId[]>([]);
+  const region = regionById(regionId);
+  const listen = listenLanguage(langId);
+  // A destroyed phone cannot listen; otherwise the mic stays on from the countdown into the dispatch.
+  const micActive =
+    micOn && (phase === "countdown" || (phase === "dispatched" && sos?.trigger === "timer"));
+
   const dispatch = (trigger: Trigger, using: CrashInputs = inputs) => {
     setSos({ packet: buildSosPacket(using, trigger), inputs: using, trigger, at: Date.now() });
     setPhase("dispatched");
     setNotice("SOS dispatched. Open views 2 and 3 to follow the response.");
   };
+
+  const onHeard = (text: string) => {
+    const { intent, cues } = classifySpeech(text);
+    if (phase === "countdown" && intent === "cancel") {
+      setMicOn(false);
+      setRiderCues([]);
+      setPhase("monitoring");
+      setNotice(`Voice cancel heard: "${text}". Alert cancelled.`);
+      return;
+    }
+    if (cues.length > 0) setRiderCues((prev) => [...new Set([...prev, ...cues])]);
+    if (phase === "countdown" && intent === "help") {
+      dispatch("timer");
+      setNotice(`Rider asked for help by voice: "${text}". SOS dispatched immediately.`);
+    }
+  };
+  const voice = useVoiceListener(micActive, listen.listen ?? "en-IN", onHeard);
 
   useEffect(() => {
     if (phase !== "countdown") return;
@@ -87,11 +127,15 @@ function Index() {
       return;
     }
     setSeconds(COUNTDOWN_SECONDS);
+    setRiderCues([]);
+    setMicOn(true);
     setPhase("countdown");
     setNotice("Crash detected. Countdown running on the phone.");
   };
 
   const onCancel = () => {
+    setMicOn(false);
+    setRiderCues([]);
     setPhase("monitoring");
     setNotice("Rider confirmed they are okay. Alert cancelled.");
   };
@@ -100,6 +144,8 @@ function Index() {
     setPhase("monitoring");
     setSos(null);
     setResponderAccepted(false);
+    setMicOn(false);
+    setRiderCues([]);
     setNotice(null);
     setDemoNote(null);
   };
@@ -116,6 +162,7 @@ function Index() {
     onReset();
     setInputs({ ...inputs, speed: 82, gForce: 7.4, online: false });
     setSeconds(COUNTDOWN_SECONDS);
+    setMicOn(true);
     setPhase("countdown");
     setNotice("Crash detected. Countdown running on the phone.");
     setDemoNote({
@@ -139,6 +186,8 @@ function Index() {
   const onResetAll = () => {
     onReset();
     setInputs(DEFAULT_INPUTS);
+    setRegionId(DETECTED_REGION.id);
+    setLangId(DETECTED_REGION.lang);
     setDemoNote({ text: "Simulation reset. Normal monitoring resumed.", tone: "neutral" });
   };
 
@@ -157,7 +206,10 @@ function Index() {
               </p>
             </div>
           </div>
-          <nav aria-label="Views" className="flex gap-1 overflow-x-auto rounded-xl border bg-card p-1">
+          <nav
+            aria-label="Views"
+            className="flex gap-1 overflow-x-auto rounded-xl border bg-card p-1"
+          >
             {VIEWS.map((v) => (
               <Link
                 key={v.id}
@@ -191,6 +243,14 @@ function Index() {
               onCrash={onCrash}
               onDestroyed={() => dispatch("destroyed")}
               onReset={onReset}
+              regionId={regionId}
+              langId={langId}
+              detectedRegionId={DETECTED_REGION.id}
+              onRegion={(id) => {
+                setRegionId(id);
+                setLangId(regionById(id).lang);
+              }}
+              onLang={setLangId}
             />
             <PhoneFrame
               inputs={inputs}
@@ -198,6 +258,16 @@ function Index() {
               seconds={seconds}
               sos={sos}
               onCancel={onCancel}
+              region={region}
+              lang={languageById(langId)}
+              voice={{
+                status: voice.status,
+                transcript: voice.transcript,
+                cues: riderCues,
+                listen,
+                micOn,
+                onToggle: () => setMicOn((on) => !on),
+              }}
             />
           </div>
         )}
@@ -207,9 +277,18 @@ function Index() {
             reached={responderAccepted}
             onReached={() => setResponderAccepted(true)}
             onLoadSample={() => dispatch("timer")}
+            langId={langId}
+            cues={riderCues}
           />
         )}
-        {view === "dispatch" && <DispatchView sos={sos} responderAccepted={responderAccepted} />}
+        {view === "dispatch" && (
+          <DispatchView
+            sos={sos}
+            responderAccepted={responderAccepted}
+            langId={langId}
+            cues={riderCues}
+          />
+        )}
       </main>
 
       <footer className="mx-auto max-w-7xl space-y-4 px-4 pb-10">

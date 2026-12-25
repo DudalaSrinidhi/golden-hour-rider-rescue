@@ -11,47 +11,37 @@ import {
   Volume2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { fillAlert, localText, type LangId, type Language } from "@/lib/languages";
 import { LOCATION, severityFor, type Sos } from "@/lib/rescue";
+import { CUES, type CueId } from "@/lib/voice";
 
 interface Props {
   sos: Sos | null;
   reached: boolean;
   onReached: () => void;
   onLoadSample: () => void;
+  langId: LangId;
+  cues: CueId[];
 }
 
 const RESPONDER = "Sri Sai Highway Dhaba & HP Petrol Pump";
 const DISTANCE = "1.4 km";
 
-type Lang = "en" | "te";
-
-const LANGS: { id: Lang; label: string; voice: string }[] = [
-  { id: "en", label: "English", voice: "en-IN" },
-  { id: "te", label: "తెలుగు", voice: "te-IN" },
-];
-
-const FIRST_AID: Record<Lang, string>[] = [
-  {
-    en: "DO NOT remove the rider's helmet (risk of spinal paralysis).",
-    te: "రైడర్ హెల్మెట్‌ను తీయవద్దు (వెన్నెముక పక్షవాతం వచ్చే ప్రమాదం ఉంది).",
-  },
-  {
-    en: "Check breathing and apply firm cloth pressure to active bleeding.",
-    te: "శ్వాస ఆడుతోందో లేదో చూడండి, రక్తం కారుతున్న చోట గుడ్డతో గట్టిగా నొక్కి పట్టండి.",
-  },
-  {
-    en: "Keep crowd back and turn on hazard lights / flashlight to warn oncoming trucks.",
-    te: "జనాన్ని దూరంగా ఉంచండి, ఎదురుగా వచ్చే లారీలను హెచ్చరించడానికి హజార్డ్ లైట్లు / టార్చ్ వెలిగించండి.",
-  },
-];
-
-export function ResponderView({ sos, reached, onReached, onLoadSample }: Props) {
-  const [speaking, setSpeaking] = useState<Lang | null>(null);
+export function ResponderView({ sos, reached, onReached, onLoadSample, langId, cues }: Props) {
+  const [speaking, setSpeaking] = useState<LangId | null>(null);
   const [audioNote, setAudioNote] = useState<string | null>(null);
 
   useEffect(() => () => window.speechSynthesis?.cancel(), []);
 
-  const toggleAudio = (lang: (typeof LANGS)[number]) => {
+  const local = localText(langId);
+  const english = localText("en");
+  const hasLocal = local.shown.id !== "en";
+  const guideLangs: { lang: Language; steps: string[] }[] = [
+    { lang: english.shown, steps: english.text.steps },
+    ...(hasLocal ? [{ lang: local.shown, steps: local.text.steps }] : []),
+  ];
+
+  const toggleAudio = ({ lang, steps }: (typeof guideLangs)[number]) => {
     const synth = window.speechSynthesis;
     if (!synth) {
       setAudioNote("This browser cannot play the audio guide. Please read the steps below.");
@@ -62,10 +52,16 @@ export function ResponderView({ sos, reached, onReached, onLoadSample }: Props) 
       setSpeaking(null);
       return;
     }
+    const prefix = lang.speech.split("-")[0] ?? "";
+    const voices = synth.getVoices();
+    if (voices.length > 0 && !voices.some((v) => v.lang.toLowerCase().startsWith(prefix))) {
+      setAudioNote(`This device has no ${lang.name} voice installed. Please read the steps below.`);
+      setSpeaking(null);
+      return;
+    }
     setAudioNote(null);
-    const text = FIRST_AID.map((s, i) => `${i + 1}. ${s[lang.id]}`).join(" ");
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = lang.voice;
+    const u = new SpeechSynthesisUtterance(steps.map((s, i) => `${i + 1}. ${s}`).join(" "));
+    u.lang = lang.speech;
     u.rate = 0.9;
     u.onend = () => setSpeaking((cur) => (cur === lang.id ? null : cur));
     u.onerror = () => setSpeaking((cur) => (cur === lang.id ? null : cur));
@@ -93,6 +89,16 @@ export function ResponderView({ sos, reached, onReached, onLoadSample }: Props) 
 
   const { inputs } = sos;
   const time = new Date(sos.at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+  const localAlert = fillAlert(local.text.alert, {
+    dist: DISTANCE,
+    road: LOCATION.road,
+    blood: inputs.bloodGroup,
+  });
+  const dir = local.shown.rtl ? "rtl" : "ltr";
+  const localName =
+    local.shown.id === local.requested.id
+      ? local.shown.name
+      : `${local.shown.name} (no checked ${local.requested.name} translation yet)`;
   const alertText = `Bike crash ${DISTANCE} from you on ${LOCATION.road}, ${LOCATION.stretch}. Impact ${inputs.gForce.toFixed(1)} G at ${inputs.speed} km/h (${severityFor(inputs.gForce)} severity). Rider blood group ${inputs.bloodGroup}. 108 ambulance informed. Please go now.`;
 
   return (
@@ -136,9 +142,21 @@ export function ResponderView({ sos, reached, onReached, onLoadSample }: Props) 
                 </span>
                 <span>{time}</span>
               </div>
-              <p className="mt-3 rounded-2xl rounded-tl-sm bg-muted p-3 text-sm">
-                RAKSHAK-NET ALERT: {alertText}
-              </p>
+              <div className="mt-3 rounded-2xl rounded-tl-sm bg-muted p-3 text-sm">
+                {hasLocal && (
+                  <p
+                    lang={local.shown.id}
+                    dir={dir}
+                    className="mb-2 text-base"
+                    data-testid="local-alert"
+                  >
+                    {localAlert}
+                  </p>
+                )}
+                <p className={hasLocal ? "text-muted-foreground" : ""}>
+                  RAKSHAK-NET ALERT: {alertText}
+                </p>
+              </div>
               <p className="mt-2 break-all rounded-lg bg-background p-2 font-mono text-xs text-safe">
                 {sos.packet}
               </p>
@@ -153,13 +171,31 @@ export function ResponderView({ sos, reached, onReached, onLoadSample }: Props) 
               </div>
               <div className="mt-3 rounded-2xl rounded-tl-sm bg-safe/15 p-3 text-sm">
                 <p className="font-semibold">🚨 CRASH NEARBY — {DISTANCE} from you</p>
-                <p className="mt-1">{alertText}</p>
+                {hasLocal && (
+                  <p lang={local.shown.id} dir={dir} className="mt-1 text-base">
+                    {localAlert}
+                  </p>
+                )}
+                <p className={`mt-1 ${hasLocal ? "text-muted-foreground" : ""}`}>{alertText}</p>
                 <p className="mt-2 flex items-center gap-2 font-mono text-xs text-muted-foreground">
                   <MapPin className="size-3.5 shrink-0" /> Location pin: {LOCATION.lat},{" "}
                   {LOCATION.lng}
                 </p>
               </div>
             </div>
+
+            <p className="mt-3 text-xs text-muted-foreground" data-testid="alert-language">
+              Local language for this region: {localName}.
+            </p>
+            {cues.length > 0 && (
+              <div
+                className="mt-3 rounded-xl border border-emergency/50 bg-emergency/10 p-3 text-sm"
+                data-testid="rider-voice-report"
+              >
+                <p className="font-semibold text-emergency">Rider said by voice</p>
+                <p className="mt-1">{cues.map((c) => CUES[c].label).join(" · ")}</p>
+              </div>
+            )}
           </section>
 
           <section
@@ -216,43 +252,66 @@ export function ResponderView({ sos, reached, onReached, onLoadSample }: Props) 
           >
             Critical First-Aid Audio & Visual Guide
           </h3>
-          <p className="mt-1 text-sm text-muted-foreground">English & తెలుగు</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            English{hasLocal && ` & ${local.shown.native}`}
+          </p>
 
           <div className="mt-4 flex flex-wrap gap-2">
-            {LANGS.map((lang) => (
+            {guideLangs.map((g) => (
               <Button
-                key={lang.id}
+                key={g.lang.id}
                 variant="outline"
-                onClick={() => toggleAudio(lang)}
-                aria-pressed={speaking === lang.id}
+                onClick={() => toggleAudio(g)}
+                aria-pressed={speaking === g.lang.id}
               >
-                {speaking === lang.id ? <Square className="size-4" /> : <Volume2 className="size-4" />}
-                {speaking === lang.id ? "Stop audio" : `Play audio in ${lang.label}`}
+                {speaking === g.lang.id ? (
+                  <Square className="size-4" />
+                ) : (
+                  <Volume2 className="size-4" />
+                )}
+                {speaking === g.lang.id ? "Stop audio" : `Play audio in ${g.lang.native}`}
               </Button>
             ))}
           </div>
           {audioNote && <p className="mt-2 text-sm text-warning">{audioNote}</p>}
 
           <ol className="mt-5 space-y-4">
-            {FIRST_AID.map((step, i) => (
-              <li
-                key={step.en}
-                className="grid grid-cols-[auto_minmax(0,1fr)] gap-4 rounded-xl border bg-card p-4"
-              >
-                <span className="grid size-10 place-items-center rounded-full bg-warning font-display text-lg font-bold text-background">
-                  {i + 1}
-                </span>
-                <div className="min-w-0">
-                  <p className="text-[11px] uppercase tracking-widest text-muted-foreground">
-                    Step {i + 1}
-                  </p>
-                  <p className="mt-1 text-base font-semibold">{step.en}</p>
-                  <p lang="te" className="mt-2 text-base text-muted-foreground">
-                    {step.te}
-                  </p>
-                </div>
-              </li>
-            ))}
+            {english.text.steps.map((step, i) => {
+              const urgent = cues.filter((c) => CUES[c].step === i);
+              return (
+                <li
+                  key={step}
+                  className={`grid grid-cols-[auto_minmax(0,1fr)] gap-4 rounded-xl border bg-card p-4 ${
+                    urgent.length > 0 ? "border-emergency ring-2 ring-emergency/50" : ""
+                  }`}
+                >
+                  <span className="grid size-10 place-items-center rounded-full bg-warning font-display text-lg font-bold text-background">
+                    {i + 1}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[11px] uppercase tracking-widest text-muted-foreground">
+                      Step {i + 1}
+                    </p>
+                    {urgent.length > 0 && (
+                      <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-emergency">
+                        Do this first — rider reported:{" "}
+                        {urgent.map((c) => CUES[c].label).join(", ")}
+                      </p>
+                    )}
+                    <p className="mt-1 text-base font-semibold">{step}</p>
+                    {hasLocal && (
+                      <p
+                        lang={local.shown.id}
+                        dir={dir}
+                        className="mt-2 text-base text-muted-foreground"
+                      >
+                        {local.text.steps[i]}
+                      </p>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
           </ol>
 
           {reached ? (

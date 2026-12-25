@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
+import { LANGUAGES, REGIONS, languageById, localText, type LangId } from "@/lib/languages";
 import { BLOOD_GROUPS, type BloodGroup, type CrashInputs } from "@/lib/rescue";
 
 export type Phase = "monitoring" | "countdown" | "dispatched";
@@ -23,6 +24,11 @@ interface Props {
   onCrash: () => void;
   onDestroyed: () => void;
   onReset: () => void;
+  regionId: string;
+  langId: LangId;
+  detectedRegionId: string;
+  onRegion: (id: string) => void;
+  onLang: (id: LangId) => void;
 }
 
 export function ControlPanel({
@@ -33,7 +39,13 @@ export function ControlPanel({
   onCrash,
   onDestroyed,
   onReset,
+  regionId,
+  langId,
+  detectedRegionId,
+  onRegion,
+  onLang,
 }: Props) {
+  const local = localText(langId);
   // The switch renders only in the browser: its hidden input differs from the server's HTML.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -154,6 +166,58 @@ export function ControlPanel({
               {inputs.bloodGroup}
             </div>
           )}
+        </div>
+
+        <div className="space-y-3 rounded-xl border bg-background/60 p-4">
+          <div className="space-y-2">
+            <Label htmlFor="region">Crash Region (State / UT)</Label>
+            {mounted ? (
+              <Select value={regionId} onValueChange={onRegion}>
+                <SelectTrigger
+                  id="region"
+                  className="w-full"
+                  aria-label="Crash Region (State / UT)"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {REGIONS.map((r) => (
+                    <SelectItem key={r.id} value={r.id}>
+                      {r.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <div className="h-9 rounded-md border" />
+            )}
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="language">Local Alert Language</Label>
+            {mounted ? (
+              <Select value={langId} onValueChange={(v) => onLang(languageById(v).id)}>
+                <SelectTrigger id="language" className="w-full" aria-label="Local Alert Language">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {LANGUAGES.map((l) => (
+                    <SelectItem key={l.id} value={l.id}>
+                      {l.native} · {l.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <div className="h-9 rounded-md border" />
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground" data-testid="language-note">
+            {regionId === detectedRegionId
+              ? "Region identified from the crash GPS."
+              : "Demo: alerts are worded as if the crash happened in this region."}{" "}
+            {local.shown.id !== local.requested.id &&
+              `${local.requested.name} has no checked translation yet, so alerts go out in ${local.shown.name}.`}
+          </p>
         </div>
 
         <div className="space-y-3 pt-1">

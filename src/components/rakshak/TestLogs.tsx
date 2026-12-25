@@ -40,10 +40,18 @@ export function TestLogs() {
         <table className="w-full min-w-[640px] text-left text-sm">
           <thead className="text-[11px] uppercase tracking-widest text-muted-foreground">
             <tr>
-              <th scope="col" className="px-3 pb-2 font-medium">Test</th>
-              <th scope="col" className="px-3 pb-2 font-medium">Scenario</th>
-              <th scope="col" className="px-3 pb-2 font-medium">Conditions</th>
-              <th scope="col" className="px-3 pb-2 font-medium">Result</th>
+              <th scope="col" className="px-3 pb-2 font-medium">
+                Test
+              </th>
+              <th scope="col" className="px-3 pb-2 font-medium">
+                Scenario
+              </th>
+              <th scope="col" className="px-3 pb-2 font-medium">
+                Conditions
+              </th>
+              <th scope="col" className="px-3 pb-2 font-medium">
+                Result
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -53,7 +61,9 @@ export function TestLogs() {
                   {t.id}
                 </th>
                 <td className="px-3 py-3">{t.scenario}</td>
-                <td className="px-3 py-3 font-mono text-xs text-muted-foreground">{t.conditions}</td>
+                <td className="px-3 py-3 font-mono text-xs text-muted-foreground">
+                  {t.conditions}
+                </td>
                 <td className="px-3 py-3">
                   <span
                     className={`inline-block rounded-md border px-2 py-1 text-xs font-semibold ${t.tone}`}

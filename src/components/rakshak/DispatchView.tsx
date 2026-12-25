@@ -9,11 +9,15 @@ import {
   Siren,
   TriangleAlert,
 } from "lucide-react";
+import { localText, type LangId } from "@/lib/languages";
+import { CUES, type CueId } from "@/lib/voice";
 import { LOCATION, formatClock, severityFor, triggerLabel, type Sos } from "@/lib/rescue";
 
 interface Props {
   sos: Sos | null;
   responderAccepted: boolean;
+  langId: LangId;
+  cues: CueId[];
 }
 
 const GOLDEN_HOUR = 60 * 60;
@@ -31,9 +35,36 @@ const HOSPITALS: {
   status: Status;
   x: number;
 }[] = [
-  { name: "Choutuppal Rural PHC", short: "PHC", km: "3.2 km", icu: "0", ct: false, blood: "none", status: "skipped", x: 350 },
-  { name: "Sunrise Trauma & Ortho Center", short: "Sunrise", km: "11.5 km", icu: "3 Available", ct: true, blood: "match", status: "selected", x: 455 },
-  { name: "Kamineni Tertiary Hospital", short: "Kamineni", km: "24.0 km", icu: "5 Available", ct: true, blood: "match", status: "backup", x: 565 },
+  {
+    name: "Choutuppal Rural PHC",
+    short: "PHC",
+    km: "3.2 km",
+    icu: "0",
+    ct: false,
+    blood: "none",
+    status: "skipped",
+    x: 350,
+  },
+  {
+    name: "Sunrise Trauma & Ortho Center",
+    short: "Sunrise",
+    km: "11.5 km",
+    icu: "3 Available",
+    ct: true,
+    blood: "match",
+    status: "selected",
+    x: 455,
+  },
+  {
+    name: "Kamineni Tertiary Hospital",
+    short: "Kamineni",
+    km: "24.0 km",
+    icu: "5 Available",
+    ct: true,
+    blood: "match",
+    status: "backup",
+    x: 565,
+  },
 ];
 
 const STATUS: Record<Status, { label: string; badge: string; pin: string }> = {
@@ -99,7 +130,7 @@ function Pin({
   );
 }
 
-export function DispatchView({ sos, responderAccepted }: Props) {
+export function DispatchView({ sos, responderAccepted, langId, cues }: Props) {
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     if (!sos) return;
@@ -173,7 +204,11 @@ export function DispatchView({ sos, responderAccepted }: Props) {
               </dt>
               <dd
                 className={`mt-1 font-display text-xl font-semibold ${
-                  t.value === "High" ? "text-emergency" : t.value === "Moderate" ? "text-warning" : ""
+                  t.value === "High"
+                    ? "text-emergency"
+                    : t.value === "Moderate"
+                      ? "text-warning"
+                      : ""
                 }`}
               >
                 {t.value}
@@ -183,6 +218,17 @@ export function DispatchView({ sos, responderAccepted }: Props) {
         </dl>
         <p className="mt-3 break-all rounded-lg bg-background p-2 font-mono text-xs text-safe">
           {sos.packet}
+        </p>
+        <p className="mt-3 text-sm text-muted-foreground" data-testid="dispatch-language">
+          Local responder alerted in {localText(langId).shown.name}
+          {cues.length > 0 && (
+            <>
+              {" · "}
+              <span className="font-semibold text-emergency">
+                Rider said by voice: {cues.map((c) => CUES[c].label).join(", ")}
+              </span>
+            </>
+          )}
         </p>
       </section>
 
@@ -209,7 +255,13 @@ export function DispatchView({ sos, responderAccepted }: Props) {
               </pattern>
             </defs>
             <rect width={MAP_W} height={MAP_H} fill="url(#map-grid)" opacity={0.5} />
-            <path d={roadPath(0, MAP_W)} fill="none" className="stroke-muted" strokeWidth={22} strokeLinecap="round" />
+            <path
+              d={roadPath(0, MAP_W)}
+              fill="none"
+              className="stroke-muted"
+              strokeWidth={22}
+              strokeLinecap="round"
+            />
             <path
               d={roadPath(CRASH_X, selected?.x ?? CRASH_X)}
               fill="none"
@@ -226,10 +278,20 @@ export function DispatchView({ sos, responderAccepted }: Props) {
             <text x={12} y={24} className="fill-muted-foreground text-[13px]">
               ← Vijayawada
             </text>
-            <text x={MAP_W - 12} y={24} textAnchor="end" className="fill-muted-foreground text-[13px]">
+            <text
+              x={MAP_W - 12}
+              y={24}
+              textAnchor="end"
+              className="fill-muted-foreground text-[13px]"
+            >
               Hyderabad →
             </text>
-            <text x={MAP_W / 2} y={MAP_H - 14} textAnchor="middle" className="fill-muted-foreground text-[13px] uppercase tracking-widest">
+            <text
+              x={MAP_W / 2}
+              y={MAP_H - 14}
+              textAnchor="middle"
+              className="fill-muted-foreground text-[13px] uppercase tracking-widest"
+            >
               NH-65 · {LOCATION.stretch}
             </text>
 
@@ -278,7 +340,8 @@ export function DispatchView({ sos, responderAccepted }: Props) {
             <li className="flex items-center gap-2">
               <span className="size-3 shrink-0 rounded-full bg-warning" />
               <span>
-                Local Dhaba · 1.4 km · {responderAccepted ? "First aid on-scene" : "Responder alerted"}
+                Local Dhaba · 1.4 km ·{" "}
+                {responderAccepted ? "First aid on-scene" : "Responder alerted"}
               </span>
             </li>
             <li className="flex items-center gap-2">
@@ -303,11 +366,21 @@ export function DispatchView({ sos, responderAccepted }: Props) {
               <table className="w-full min-w-[430px] border-separate border-spacing-y-2 text-left text-sm">
                 <thead className="text-[11px] uppercase tracking-widest text-muted-foreground">
                   <tr>
-                    <th scope="col" className="whitespace-nowrap px-2 font-medium">Hospital</th>
-                    <th scope="col" className="whitespace-nowrap px-2 font-medium">Distance</th>
-                    <th scope="col" className="whitespace-nowrap px-2 font-medium">ICU Beds</th>
-                    <th scope="col" className="whitespace-nowrap px-2 font-medium">CT Scan</th>
-                    <th scope="col" className="whitespace-nowrap px-2 font-medium">Blood</th>
+                    <th scope="col" className="whitespace-nowrap px-2 font-medium">
+                      Hospital
+                    </th>
+                    <th scope="col" className="whitespace-nowrap px-2 font-medium">
+                      Distance
+                    </th>
+                    <th scope="col" className="whitespace-nowrap px-2 font-medium">
+                      ICU Beds
+                    </th>
+                    <th scope="col" className="whitespace-nowrap px-2 font-medium">
+                      CT Scan
+                    </th>
+                    <th scope="col" className="whitespace-nowrap px-2 font-medium">
+                      Blood
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -315,7 +388,10 @@ export function DispatchView({ sos, responderAccepted }: Props) {
                     const sel = h.status === "selected";
                     const cell = `border-y px-2 py-3 align-top ${sel ? "border-safe/60 bg-safe/10" : "bg-background/60"}`;
                     return (
-                      <tr key={h.name} className={h.status === "skipped" ? "text-muted-foreground" : ""}>
+                      <tr
+                        key={h.name}
+                        className={h.status === "skipped" ? "text-muted-foreground" : ""}
+                      >
                         <th scope="row" className={`${cell} rounded-l-xl border-l font-medium`}>
                           <span className="block text-foreground">{h.name}</span>
                           <span
@@ -328,7 +404,9 @@ export function DispatchView({ sos, responderAccepted }: Props) {
                         <td className={`${cell} whitespace-nowrap`}>{h.icu}</td>
                         <td className={cell}>{h.ct ? "Yes" : "No"}</td>
                         <td className={`${cell} rounded-r-xl border-r`}>
-                          {h.blood === "match" ? `${inputs.bloodGroup} match: Yes` : "Blood bank: No"}
+                          {h.blood === "match"
+                            ? `${inputs.bloodGroup} match: Yes`
+                            : "Blood bank: No"}
                         </td>
                       </tr>
                     );
@@ -354,7 +432,9 @@ export function DispatchView({ sos, responderAccepted }: Props) {
               <strong>ortho-trauma bay</strong> before the ambulance arrives.
             </p>
             <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-              <li className="rounded-lg border bg-card px-3 py-2">2 units · {inputs.bloodGroup} blood</li>
+              <li className="rounded-lg border bg-card px-3 py-2">
+                2 units · {inputs.bloodGroup} blood
+              </li>
               <li className="rounded-lg border bg-card px-3 py-2">Ortho-trauma bay reserved</li>
             </ul>
           </section>

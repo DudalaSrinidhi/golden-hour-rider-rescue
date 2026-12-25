@@ -2,6 +2,8 @@
 
 - The three views are one page (`src/routes/index.tsx`) switched by the `view` search param, because they share one live simulation state held there.
 - Crash thresholds and the SOS packet format live in `src/lib/rescue.ts` with tests in `src/test/rescue.test.ts`; components never rebuild them inline, so every view shows the same packet.
+- Languages, regions and translated alert wording live in `src/lib/languages.ts`, and spoken-phrase matching in `src/lib/voice.ts` (tests in `src/test/languages.test.ts`); views read them from there so the phone, responder and dispatch agree.
+- The microphone listener (`src/hooks/use-voice-listener.ts`) runs in `src/routes/index.tsx`, not in a view, so voice cancel keeps working while another tab is open.
 
 <!-- LOVABLE:BEGIN -->
 > [!IMPORTANT]

@@ -20,7 +20,13 @@ const TONE: Record<DemoNote["tone"], string> = {
   neutral: "border-border bg-background/60 text-muted-foreground",
 };
 
-export function QuickDemoBar({ note, onFalseAlarm, onSevereCrash, onPhoneCrushed, onResetAll }: Props) {
+export function QuickDemoBar({
+  note,
+  onFalseAlarm,
+  onSevereCrash,
+  onPhoneCrushed,
+  onResetAll,
+}: Props) {
   return (
     <section
       aria-labelledby="demo-bar-title"
@@ -34,7 +40,12 @@ export function QuickDemoBar({ note, onFalseAlarm, onSevereCrash, onPhoneCrushed
           Quick Demo Bar
         </h2>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" className="h-auto min-h-9 whitespace-normal py-2 text-left" onClick={onFalseAlarm}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-auto min-h-9 whitespace-normal py-2 text-left"
+            onClick={onFalseAlarm}
+          >
             Test False Alarm (Pocket Drop at 0 km/h)
           </Button>
           <Button

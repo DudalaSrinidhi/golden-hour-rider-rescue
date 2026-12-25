@@ -23,6 +23,8 @@ export const LOCATION = {
   stretch: "Choutuppal Stretch, Telangana",
   lat: "17.25N",
   lng: "78.89E",
+  latDeg: 17.25,
+  lngDeg: 78.89,
 };
 
 export const COUNTDOWN_SECONDS = 15;
