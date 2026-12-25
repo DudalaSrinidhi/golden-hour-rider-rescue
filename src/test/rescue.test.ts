@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSosPacket, shouldTriggerCrash } from "@/lib/rescue";
+import { buildSosPacket, severityFor, shouldTriggerCrash, triggerLabel } from "@/lib/rescue";
 
 describe("crash detection", () => {
   it("triggers only when G-Force > 4.0 and speed > 40", () => {
@@ -20,5 +20,17 @@ describe("SOS packet", () => {
   it("stays within one 160-character SMS", () => {
     const p = buildSosPacket({ gForce: 10, speed: 120, online: true, bloodGroup: "AB+" }, "destroyed");
     expect(p.length).toBeLessThanOrEqual(160);
+  });
+});
+
+describe("dispatch telemetry", () => {
+  it("rates injury severity as High or Moderate", () => {
+    expect(severityFor(6.5)).toBe("High");
+    expect(severityFor(4.5)).toBe("Moderate");
+  });
+
+  it("names the trigger type", () => {
+    expect(triggerLabel({ online: false }, "timer")).toBe("Autonomous Offline SMS");
+    expect(triggerLabel({ online: true }, "destroyed")).toBe("Dead-Man's Cloud Heartbeat");
   });
 });

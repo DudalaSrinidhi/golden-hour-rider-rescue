@@ -93,7 +93,7 @@ export function ResponderView({ sos, reached, onReached, onLoadSample }: Props) 
 
   const { inputs } = sos;
   const time = new Date(sos.at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
-  const alertText = `Bike crash ${DISTANCE} from you on ${LOCATION.road}, ${LOCATION.stretch}. Impact ${inputs.gForce.toFixed(1)} G at ${inputs.speed} km/h (${severityFor(inputs.gForce)}). Rider blood group ${inputs.bloodGroup}. 108 ambulance informed. Please go now.`;
+  const alertText = `Bike crash ${DISTANCE} from you on ${LOCATION.road}, ${LOCATION.stretch}. Impact ${inputs.gForce.toFixed(1)} G at ${inputs.speed} km/h (${severityFor(inputs.gForce)} severity). Rider blood group ${inputs.bloodGroup}. 108 ambulance informed. Please go now.`;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">

@@ -54,12 +54,18 @@ export function buildSosPacket(inputs: CrashInputs, trigger: Trigger): string {
     .slice(0, SMS_LIMIT);
 }
 
-export type Severity = "Critical" | "Severe" | "Moderate";
+export type Severity = "High" | "Moderate";
+export const HIGH_SEVERITY_G = 6.0;
 
+/** Calculated injury severity from the impact force. */
 export function severityFor(gForce: number): Severity {
-  if (gForce >= 8) return "Critical";
-  if (gForce >= 6) return "Severe";
-  return "Moderate";
+  return gForce >= HIGH_SEVERITY_G ? "High" : "Moderate";
+}
+
+/** How the SOS left the phone, as shown to 108 dispatch. */
+export function triggerLabel(inputs: Pick<CrashInputs, "online">, trigger: Trigger): string {
+  if (trigger === "destroyed") return "Dead-Man's Cloud Heartbeat";
+  return inputs.online ? "Autonomous 4G/5G Data Alert" : "Autonomous Offline SMS";
 }
 
 export function formatClock(totalSeconds: number): string {
