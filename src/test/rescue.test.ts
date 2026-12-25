@@ -8,6 +8,10 @@ describe("crash detection", () => {
     expect(shouldTriggerCrash({ gForce: 6.5, speed: 40 })).toBe(false);
     expect(shouldTriggerCrash({ gForce: 4.1, speed: 41 })).toBe(true);
   });
+
+  it("ignores a pocket drop at zero vehicle speed", () => {
+    expect(shouldTriggerCrash({ gForce: 4.5, speed: 0 })).toBe(false);
+  });
 });
 
 describe("SOS packet", () => {

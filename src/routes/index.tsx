@@ -4,7 +4,9 @@ import { ShieldAlert } from "lucide-react";
 import { ControlPanel, type Phase } from "@/components/rakshak/ControlPanel";
 import { DispatchView } from "@/components/rakshak/DispatchView";
 import { PhoneFrame } from "@/components/rakshak/PhoneFrame";
+import { QuickDemoBar, type DemoNote } from "@/components/rakshak/QuickDemoBar";
 import { ResponderView } from "@/components/rakshak/ResponderView";
+import { TestLogs } from "@/components/rakshak/TestLogs";
 import {
   COUNTDOWN_SECONDS,
   buildSosPacket,
@@ -17,6 +19,8 @@ import {
 const TITLE = "Rakshak-Net: Rural Golden-Hour Rescue System";
 const DESCRIPTION =
   "Simulate a highway crash and watch Rakshak-Net alert local first responders and 108 trauma dispatch, even with no signal.";
+
+const DEFAULT_INPUTS: CrashInputs = { speed: 75, gForce: 6.5, online: false, bloodGroup: "O+" };
 
 const VIEWS = [
   { id: "rider", label: "1. Rider Mobile App" },
@@ -48,20 +52,17 @@ function Index() {
   const search = Route.useSearch();
   const view = VIEWS.find((v) => v.id === search.view)?.id ?? "rider";
 
-  const [inputs, setInputs] = useState<CrashInputs>({
-    speed: 75,
-    gForce: 6.5,
-    online: false,
-    bloodGroup: "O+",
-  });
+  const [inputs, setInputs] = useState<CrashInputs>(DEFAULT_INPUTS);
   const [phase, setPhase] = useState<Phase>("monitoring");
   const [seconds, setSeconds] = useState(COUNTDOWN_SECONDS);
   const [sos, setSos] = useState<Sos | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [responderAccepted, setResponderAccepted] = useState(false);
 
-  const dispatch = (trigger: Trigger) => {
-    setSos({ packet: buildSosPacket(inputs, trigger), inputs, trigger, at: Date.now() });
+  const [demoNote, setDemoNote] = useState<DemoNote | null>(null);
+
+  const dispatch = (trigger: Trigger, using: CrashInputs = inputs) => {
+    setSos({ packet: buildSosPacket(using, trigger), inputs: using, trigger, at: Date.now() });
     setPhase("dispatched");
     setNotice("SOS dispatched. Open views 2 and 3 to follow the response.");
   };
@@ -100,6 +101,45 @@ function Index() {
     setSos(null);
     setResponderAccepted(false);
     setNotice(null);
+    setDemoNote(null);
+  };
+
+  const onFalseAlarm = () => {
+    const text = "Impact Ignored: Zero Vehicle Speed (No False Alarm)";
+    onReset();
+    setInputs({ ...inputs, speed: 0, gForce: 4.5 });
+    setNotice(text);
+    setDemoNote({ text, tone: "safe" });
+  };
+
+  const onSevereCrash = () => {
+    onReset();
+    setInputs({ ...inputs, speed: 82, gForce: 7.4, online: false });
+    setSeconds(COUNTDOWN_SECONDS);
+    setPhase("countdown");
+    setNotice("Crash detected. Countdown running on the phone.");
+    setDemoNote({
+      text: "Preset 1 running: 82 km/h, 7.4 G, offline. 15-second countdown started on the rider's phone.",
+      tone: "alert",
+    });
+  };
+
+  const onPhoneCrushed = () => {
+    // A crushed phone is a real crash: fall back to a severe impact when the panel holds a non-crash.
+    const using = shouldTriggerCrash(inputs) ? inputs : { ...inputs, speed: 85, gForce: 8.2 };
+    setInputs(using);
+    setResponderAccepted(false);
+    dispatch("destroyed", using);
+    setDemoNote({
+      text: "Preset 2: phone destroyed. Cloud heartbeat lost and SOS dispatched immediately.",
+      tone: "alert",
+    });
+  };
+
+  const onResetAll = () => {
+    onReset();
+    setInputs(DEFAULT_INPUTS);
+    setDemoNote({ text: "Simulation reset. Normal monitoring resumed.", tone: "neutral" });
   };
 
   return (
@@ -171,6 +211,17 @@ function Index() {
         )}
         {view === "dispatch" && <DispatchView sos={sos} responderAccepted={responderAccepted} />}
       </main>
+
+      <footer className="mx-auto max-w-7xl space-y-4 px-4 pb-10">
+        <QuickDemoBar
+          note={demoNote}
+          onFalseAlarm={onFalseAlarm}
+          onSevereCrash={onSevereCrash}
+          onPhoneCrushed={onPhoneCrushed}
+          onResetAll={onResetAll}
+        />
+        <TestLogs />
+      </footer>
     </div>
   );
 }
