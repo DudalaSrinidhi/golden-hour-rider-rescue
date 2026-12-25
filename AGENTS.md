@@ -1,3 +1,8 @@
+# Project rules
+
+- The three views are one page (`src/routes/index.tsx`) switched by the `view` search param, because they share one live simulation state held there.
+- Crash thresholds and the SOS packet format live in `src/lib/rescue.ts` with tests in `src/test/rescue.test.ts`; components never rebuild them inline, so every view shows the same packet.
+
 <!-- LOVABLE:BEGIN -->
 > [!IMPORTANT]
 > This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
